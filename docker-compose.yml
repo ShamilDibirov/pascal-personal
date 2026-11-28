@@ -1,25 +1,64 @@
 services:
   editor:
-    image: ghcr.io/pascalorg/pascal-editor:latest
-    # `docker compose build` rebuilds the image from this checkout; a plain
-    # `docker compose up` pulls the published one.
-    build: .
-    ports:
-      - "${PORT:-3000}:3000"
+    image: ghcr.io/shamildibirov/pascal-personal-editor:27b66dd670e86c2478c8158f3fe4f008017978dd
+    depends_on:
+      opencode: { condition: service_healthy }
+      mcp: { condition: service_healthy }
+    command: [sh, -ec, 'export ASSISTANT_TOKEN="$$(cat /run/assistant-auth/token)"; exec node apps/editor/server.js']
     environment:
-      # The one password that unlocks this editor. Required on any host that is
-      # not loopback; without it the app serves a setup page and nothing else.
-      PASCAL_ADMIN_PASSWORD: ${PASCAL_ADMIN_PASSWORD:?Set PASCAL_ADMIN_PASSWORD}
-      # The address people use to reach it. Read per request, so the same image
-      # serves any domain or port.
-      PASCAL_PUBLIC_URL: ${PASCAL_PUBLIC_URL:-http://localhost:${PORT:-3000}}
-      # Optional bearer token for agents and scripts calling /api/scenes.
-      PASCAL_SCENE_API_TOKEN: ${PASCAL_SCENE_API_TOKEN:-}
+      PASCAL_ADMIN_PASSWORD: ${PASCAL_ADMIN_PASSWORD:?Set the Pascal login password}
+      PASCAL_PUBLIC_URL: ${PASCAL_PUBLIC_URL:-}
+      ASSISTANT_URL: http://opencode:4096
+    expose: ["3000"]
     volumes:
-      # Scene database location. Without the volume, every saved project is
-      # discarded when the container is recreated.
-      - pascal-data:/data
+      - scenes:/data
+      - assistant-auth:/run/assistant-auth:ro
+    restart: unless-stopped
+
+  opencode:
+    image: ghcr.io/shamildibirov/pascal-personal-opencode:27b66dd670e86c2478c8158f3fe4f008017978dd
+    init: true
+    environment:
+      PASCAL_MCP_URL: http://mcp:8787/mcp
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:-}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+    volumes:
+      - history:/history
+      - settings:/settings
+      - assistant-auth:/run/assistant-auth
+      - mcp-auth:/run/mcp-auth
+      - scenes:/backup-source:ro
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4096/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mcp:
+    image: ghcr.io/shamildibirov/pascal-personal-editor:27b66dd670e86c2478c8158f3fe4f008017978dd
+    depends_on:
+      opencode: { condition: service_healthy }
+    command: [sh, -ec, 'export PASCAL_MCP_HTTP_TOKEN="$$(cat /run/mcp-auth/token)"; exec node pascal-mcp.mjs --http --host 0.0.0.0 --port 8787']
+    environment:
+      PASCAL_PROJECT_MCP: '1'
+      PASCAL_INSTANCE_ID: personal
+    volumes:
+      - scenes:/data
+      - mcp-auth:/run/mcp-auth:ro
+    healthcheck:
+      test: [CMD-SHELL, 'wget -qO- --header="Authorization: Bearer $$(cat /run/mcp-auth/token)" http://127.0.0.1:8787/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
 volumes:
-  pascal-data:
+  scenes:
+  history:
+  settings:
+  assistant-auth:
+  mcp-auth:

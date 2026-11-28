@@ -1,6 +1,6 @@
 services:
   editor:
-    image: ghcr.io/shamildibirov/pascal-personal-editor:${PASCAL_RELEASE:-personal}
+    image: ghcr.io/shamildibirov/pascal-personal-editor:27b66dd670e86c2478c8158f3fe4f008017978dd
     depends_on:
       opencode: { condition: service_healthy }
       mcp: { condition: service_healthy }
@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
 
   opencode:
-    image: ghcr.io/shamildibirov/pascal-personal-opencode:${PASCAL_RELEASE:-personal}
+    image: ghcr.io/shamildibirov/pascal-personal-opencode:27b66dd670e86c2478c8158f3fe4f008017978dd
     init: true
     environment:
       PASCAL_MCP_URL: http://mcp:8787/mcp
@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
 
   mcp:
-    image: ghcr.io/shamildibirov/pascal-personal-editor:${PASCAL_RELEASE:-personal}
+    image: ghcr.io/shamildibirov/pascal-personal-editor:27b66dd670e86c2478c8158f3fe4f008017978dd
     depends_on:
       opencode: { condition: service_healthy }
     command: [sh, -ec, 'export PASCAL_MCP_HTTP_TOKEN="$$(cat /run/mcp-auth/token)"; exec node pascal-mcp.mjs --http --host 0.0.0.0 --port 8787']
