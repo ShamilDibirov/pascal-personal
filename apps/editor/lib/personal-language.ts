@@ -1,4 +1,20 @@
 const russian: Record<string, string> = {
+  'Speech to text': 'Распознавание речи',
+  Dictate: 'Надиктовать',
+  'Opening microphone…': 'Подключение микрофона…',
+  'Finish recording': 'Завершить запись',
+  'Transcribing…': 'Распознавание…',
+  'Allow microphone access in your browser.': 'Разрешите доступ к микрофону в браузере.',
+  'No microphone was found.': 'Микрофон не найден.',
+  'Microphone access requires HTTPS and a supported browser.':
+    'Для микрофона откройте Pascal по HTTPS в браузере с поддержкой записи.',
+  'Set up speech to text in Settings.': 'Настройте распознавание речи в настройках Pascal.',
+  'No speech was recognized.': 'Не удалось распознать речь. Попробуйте ещё раз.',
+  'This recording could not be read.': 'Не удалось прочитать запись с микрофона.',
+  'The recording is too large.': 'Запись слишком большая. Попробуйте надиктовать короче.',
+  'Check the transcription endpoint and model ID.': 'Проверьте URL API и ID модели распознавания.',
+  'The transcription service could not process the recording.':
+    'Сервис распознавания не смог обработать запись.',
   Language: 'Язык',
   Settings: 'Настройки',
   'All projects': 'Все проекты',
@@ -82,6 +98,13 @@ export const translatePersonal = (locale: string) => (text: string) =>
   locale.startsWith('ru') ? (russian[text] ?? text) : text
 
 const errors: Record<string, string> = {
+  speech_not_configured: 'Set up speech to text in Settings.',
+  transcription_endpoint: 'Check the transcription endpoint and model ID.',
+  no_speech: 'No speech was recognized.',
+  invalid_recording: 'This recording could not be read.',
+  unsupported_recording: 'Microphone access requires HTTPS and a supported browser.',
+  recording_too_large: 'The recording is too large.',
+  transcription_failed: 'The transcription service could not process the recording.',
   scene_changed: 'The scene changed. Reload the project.',
   save_pending: 'Save your changes before starting the assistant.',
   not_configured: 'Set up the AI model in Settings.',

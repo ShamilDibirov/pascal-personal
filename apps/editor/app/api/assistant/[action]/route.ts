@@ -11,10 +11,20 @@ async function forward(request: Request, { params }: Context) {
   if (!sessionPrincipal(request)) return Response.json({ error: 'unauthorized' }, { status: 401 })
   const { action } = await params
   const read = request.method === 'GET'
-  if (!(read ? ['settings', 'history'] : ['settings', 'test', 'chat', 'stop']).includes(action)) {
+  if (
+    !(
+      read
+        ? ['settings', 'speech', 'history']
+        : ['settings', 'speech', 'test', 'chat', 'stop', 'transcribe']
+    ).includes(action)
+  ) {
     return new Response(null, { status: 404 })
   }
-  if (!read && !request.headers.get('content-type')?.startsWith('application/json')) {
+  const audio = action === 'transcribe'
+  const type = request.headers.get('content-type') ?? ''
+  if (audio && (!type.startsWith('audio/') || request.headers.get('x-pascal-audio') !== '1'))
+    return new Response(null, { status: 415 })
+  if (!read && !audio && !type.startsWith('application/json')) {
     return new Response(null, { status: 415 })
   }
   const target = new URL('/' + action, base)
@@ -24,8 +34,9 @@ async function forward(request: Request, { params }: Context) {
       method: request.method,
       cache: 'no-store',
       signal: request.signal,
-      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-      body: read ? undefined : await request.text(),
+      headers: { authorization: 'Bearer ' + token, 'content-type': type },
+      body: read ? undefined : request.body,
+      ...(!read ? ({ duplex: 'half' } as const) : {}),
     })
     return new Response(response.body, {
       status: response.status,

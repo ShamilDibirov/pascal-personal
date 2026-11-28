@@ -64,6 +64,25 @@ jobs:
             const page=await get("/settings")
             if (!(await page.text()).includes("Настройки")) throw Error("Russian UI")
           '
+          worker=$(docker compose -f compose.coolify.yml ps -q opencode)
+          docker cp deploy/personal/model-fixture.mjs "$worker:/tmp/model-fixture.mjs"
+          docker exec "$worker" node --input-type=module -e '
+            import { createFixture } from "/tmp/model-fixture.mjs"
+            import { readFileSync } from "node:fs"
+            import { once } from "node:events"
+            const f=createFixture("ci")
+            f.listen(0,"127.0.0.1")
+            await once(f,"listening")
+            try {
+              const url="http://127.0.0.1:"+f.address().port
+              const send=(action,body,type="application/json")=>fetch("http://127.0.0.1:4096/"+action,{method:"POST",headers:{"content-type":type,authorization:"Bearer "+readFileSync("/run/assistant-auth/token","utf8")},body:type==="application/json"?JSON.stringify(body):body})
+              const test=await (await send("test",{url:url+"/v1",model:"fixture",apiKey:"ci"})).text()
+              if (!test.includes("\"done\":true")) throw Error(test)
+              if (!(await send("speech",{url:url+"/speech/v1",model:"voice-fixture",apiKey:"speech-ci"})).ok) throw Error("speech settings")
+              const transcript=await (await send("transcribe",Buffer.from("fixture"),"audio/wav")).json()
+              if (!transcript.text?.includes("дверь")) throw Error("transcription")
+            } finally { f.close() }
+          '
       - name: Print service status on failure
         if: failure()
         env:

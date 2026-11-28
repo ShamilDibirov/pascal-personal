@@ -7,6 +7,7 @@ import { type MessageDescriptor, usePascalI18n } from '@pascal-app/core'
 import {
   applySceneGraphToEditor,
   Editor,
+  getSavedSceneDocument,
   ItemsPanel,
   type SceneGraph,
   type SaveStatus,
@@ -354,6 +355,7 @@ function SceneEditor({ initialScene, meta: initialMeta, assistantEnabled }: Scen
 
       if (
         (saveState.current === 'pending' || saveState.current === 'saving') &&
+        lastRemoteGraphJsonRef.current !== sceneGraphSignature(getSavedSceneDocument()) &&
         !isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)
       ) {
         writeFailed.current = true
@@ -362,12 +364,12 @@ function SceneEditor({ initialScene, meta: initialMeta, assistantEnabled }: Scen
       }
       versionRef.current = payload.version
       serverNodeCountRef.current = countGraphNodes(payload.graph)
-      const signature = sceneGraphSignature(payload.graph)
       // SSE can deliver our save before its HTTP response. Reapplying that
       // graph would reset tools and selection while the user keeps editing.
       if (isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)) return
-      lastRemoteGraphJsonRef.current = signature
       applySceneGraphToEditor(payload.graph)
+      // The editor materializes plugin defaults while loading. Compare against what autosave sees.
+      lastRemoteGraphJsonRef.current = sceneGraphSignature(getSavedSceneDocument())
       writeFailed.current = false
       setConflict(false)
       setSaveError(null)

@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { AppCard, PRIMARY_PILL } from '@/components/app-shell'
 import { SceneLoader, type SceneMeta } from '@/components/scene-loader'
 import { getSceneOperations } from '@/lib/scene-store-server'
+import { requestLanguage } from '@/lib/personal-server-language'
+import { translatePersonal } from '@/lib/personal-language'
 import { cn } from '@/lib/utils'
 
 export const dynamic = 'force-dynamic'
@@ -21,14 +23,15 @@ export default async function ScenePage({ params }: { params: Promise<{ id: stri
   const scene = await fetchScene(id)
 
   if (!scene) {
+    const t = translatePersonal(await requestLanguage())
     return (
       <AppCard>
-        <h1 className="mt-6 font-semibold text-lg">Project not found</h1>
+        <h1 className="mt-6 font-semibold text-lg">{t('Project not found')}</h1>
         <p className="mt-1 text-muted-foreground text-sm">
-          There is no project with id <code className="font-mono">{id}</code> on this editor.
+          <code className="font-mono">{id}</code>
         </p>
         <Link className={cn(PRIMARY_PILL, 'mt-5')} href="/">
-          All projects
+          {t('All projects')}
         </Link>
       </AppCard>
     )
