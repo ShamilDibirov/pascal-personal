@@ -35,5 +35,11 @@ export default async function ScenePage({ params }: { params: Promise<{ id: stri
   }
 
   const { graph, ...meta } = scene
-  return <SceneLoader initialScene={graph} meta={meta} />
+  return (
+    <SceneLoader
+      assistantEnabled={Boolean(process.env.ASSISTANT_URL)}
+      initialScene={graph}
+      meta={meta}
+    />
+  )
 }

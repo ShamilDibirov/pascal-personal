@@ -42,10 +42,11 @@ ENV NODE_ENV=production \
     PASCAL_DATA_DIR=/data
 
 COPY --from=build --chown=node:node /app/packages/cli/build/runtime ./
+COPY --from=build --chown=node:node /app/packages/cli/dist/services/pascal-mcp.mjs ./pascal-mcp.mjs
 
 # Saved scenes live in SQLite under PASCAL_DATA_DIR; owned by the runtime user so
 # the store can create the database on first write.
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data /run/assistant-auth /run/mcp-auth && chown node:node /data /run/assistant-auth /run/mcp-auth
 VOLUME /data
 
 USER node

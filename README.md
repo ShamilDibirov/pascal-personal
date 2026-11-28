@@ -1,4 +1,8 @@
-# Pascal Editor — open-source 3D architecture software for AECO
+# Pascal Personal — личный 3D-редактор с OpenCode
+
+Русский интерфейс, чат с текущим проектом и настройка OpenAI-совместимой модели в браузере. Для установки откройте [инструкцию для Coolify](deploy/personal/COOLIFY.ru.md). Исходники доработок находятся в ветке `personal`, готовая конфигурация с проверенными версиями образов — в `deploy`.
+
+## Pascal Editor
 
 Create and edit 3D building models in your browser, run Pascal locally with its CLI, or connect
 AI agents through the Model Context Protocol (MCP).

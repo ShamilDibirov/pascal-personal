@@ -1,0 +1,88 @@
+name: Publish personal Pascal
+on:
+  push:
+    branches: [personal]
+  workflow_dispatch:
+
+concurrency:
+  group: personal-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Free build space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ghcr.io/shamildibirov/pascal-personal-editor:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/ShamilDibirov/pascal-personal
+          cache-from: type=gha,scope=personal-editor
+          cache-to: type=gha,scope=personal-editor,mode=max
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/personal/Dockerfile
+          push: true
+          tags: ghcr.io/shamildibirov/pascal-personal-opencode:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/ShamilDibirov/pascal-personal
+          cache-from: type=gha,scope=personal-agent
+          cache-to: type=gha,scope=personal-agent,mode=max
+      - name: Verify the three containers and the public entry point
+        env:
+          PASCAL_RELEASE: ${{ github.sha }}
+          PASCAL_ADMIN_PASSWORD: ci-test-password
+        run: |
+          set -eu
+          docker compose -f compose.coolify.yml up -d --wait --wait-timeout 200
+          editor=$(docker compose -f compose.coolify.yml ps -q editor)
+          docker exec "$editor" node --input-type=module -e '
+            const origin="http://127.0.0.1:3000"
+            const headers={host:"pascal.ci","content-type":"application/json"}
+            const get=(path,options={})=>fetch(origin+path,{headers,...options})
+            if ((await get("/api/assistant/settings")).status!==401) throw Error("login gate")
+            const login=await get("/api/auth/login",{method:"POST",body:JSON.stringify({password:process.env.PASCAL_ADMIN_PASSWORD})})
+            headers.cookie=login.headers.get("set-cookie").split(";")[0]
+            const settings=await get("/api/assistant/settings")
+            if (!(settings.ok && (await settings.json()).hasKey===false)) throw Error("agent settings")
+            const page=await get("/settings")
+            if (!(await page.text()).includes("Настройки")) throw Error("Russian UI")
+          '
+      - name: Print service status on failure
+        if: failure()
+        env:
+          PASCAL_ADMIN_PASSWORD: ci-test-password
+        run: docker compose -f compose.coolify.yml logs --tail=80
+      - name: Advance the deployment branch after both images pass
+        run: |
+          set -eu
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          if git show-ref --verify --quiet refs/remotes/origin/deploy; then
+            git checkout -B deploy origin/deploy
+            git merge --no-commit --no-ff -s ours "$GITHUB_SHA"
+            git read-tree --reset -u "$GITHUB_SHA"
+          else
+            git checkout -b deploy "$GITHUB_SHA"
+          fi
+          sed -i "s|:\${PASCAL_RELEASE:-personal}|:$GITHUB_SHA|g" compose.coolify.yml
+          cp compose.coolify.yml docker-compose.yml
+          git add compose.coolify.yml docker-compose.yml
+          git commit -m "Deploy verified images for ${GITHUB_SHA:0:12}"
+          git push origin HEAD:deploy

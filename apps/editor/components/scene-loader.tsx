@@ -9,13 +9,14 @@ import {
   Editor,
   ItemsPanel,
   type SceneGraph,
+  type SaveStatus,
   type SidebarTab,
   type SnapshotCameraData,
 } from '@pascal-app/editor'
 import { PascalWebXRButton } from '@webxr/plugin/pascal-editor'
 import { Hammer, Layers, Package, Palette, Settings } from 'lucide-react'
 import Image from 'next/image'
-import { useRouter, useSearchParams } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PoolSectionBanner } from '@/components/pool-section-banner'
 import { countGraphNodes, isEmptyGraphOverwrite } from '@/lib/empty-graph-guard'
@@ -30,6 +31,7 @@ import { useThumbnailAutosave } from '@/lib/use-thumbnail-autosave'
 import { BuildTab } from './build-tab'
 import { EditorNavbar } from './editor-navbar'
 import { KitchenCommands } from './kitchen-browser'
+import { ProjectAssistant } from './personal-assistant'
 import { PaintPanel } from './paint-panel'
 import { EditorViewerToolbarLeft, EditorViewerToolbarRight } from './viewer-toolbar'
 import { useWebXRFeature, useWebXRInstalled, WebXRFeatureRuntime } from './webxr-feature-gate'
@@ -141,6 +143,7 @@ const SIDEBAR_TABS: (Omit<SidebarTab, 'label'> & {
 ]
 
 interface SceneLoaderProps {
+  assistantEnabled?: boolean
   initialScene: SceneGraph
   meta: SceneMeta
 }
@@ -180,7 +183,7 @@ export function SceneLoader(props: SceneLoaderProps) {
   )
 }
 
-function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
+function SceneEditor({ initialScene, meta: initialMeta, assistantEnabled }: SceneLoaderProps) {
   const i18n = usePascalI18n()
   const catalogVersion = i18n.getVersion()
   // biome-ignore lint/correctness/useExhaustiveDependencies: labels re-translate on a locale switch or a late registerMessages
@@ -197,7 +200,6 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const vr = useWebXRFeature()
   useLocalArtifactStore()
   useThumbnailAutosave({ sceneId: meta.id, enabled: true })
-  const router = useRouter()
   const searchParams = useSearchParams()
   const versionRef = useRef(meta.version)
   // Node count of the graph the server is known to hold. Guards against the
@@ -206,10 +208,22 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const serverNodeCountRef = useRef(meta.nodeCount)
   const lastRemoteGraphJsonRef = useRef<string | null>(null)
   const pendingGraphSignaturesRef = useRef(new Set<string>())
-  const suppressRemoteSaveUntilRef = useRef(0)
   const [conflict, setConflict] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
+  const saveState = useRef<SaveStatus>('idle')
+  const writeFailed = useRef(false)
+  const prepareAssistant = async () => {
+    if (conflict || saveError) throw Error('save_pending')
+    const deadline = Date.now() + 15000
+    while (saveState.current === 'pending' || saveState.current === 'saving') {
+      if (Date.now() > deadline) throw Error('save_pending')
+      await new Promise((resolve) => setTimeout(resolve, 80))
+    }
+    if (writeFailed.current || saveState.current === 'error' || saveState.current === 'paused')
+      throw Error('save_pending')
+    return versionRef.current
+  }
   const lightPreview = isLightPreviewQuery(searchParams)
 
   const handleLoad = useCallback(async () => initialScene, [initialScene])
@@ -226,6 +240,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           body: JSON.stringify({ name }),
         })
         if (response.status === 409) {
+          writeFailed.current = true
           setConflict(true)
           return
         }
@@ -236,6 +251,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         const next = (await response.json()) as SceneMeta
         versionRef.current = next.version
         setRenamedTo(next.name)
+        writeFailed.current = false
         setSaveError(null)
       } catch (error) {
         setSaveError(error instanceof Error ? error.message : 'Rename failed')
@@ -247,13 +263,11 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
   const handleSave = useCallback(
     async (graph: SceneGraph, options?: { keepalive?: boolean }) => {
       const graphJson = sceneGraphSignature(graph)
-      const isRecentRemoteApply = Date.now() < suppressRemoteSaveUntilRef.current
       if (lastRemoteGraphJsonRef.current === graphJson) {
         lastRemoteGraphJsonRef.current = null
-        suppressRemoteSaveUntilRef.current = 0
         return
       }
-      if (isRecentRemoteApply) return
+      if (writeFailed.current && conflict) return
 
       // Wipe guard: never PUT an empty graph over a populated server copy.
       // An empty serialization here means the editor store was not hydrated
@@ -264,6 +278,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           `[scene-loader] Blocked autosave: refusing to overwrite scene ${meta.id} ` +
             `(${serverNodeCountRef.current} nodes on the server) with an empty graph.`,
         )
+        writeFailed.current = true
         setSaveError('Autosave blocked: the editor tried to save an empty scene')
         return
       }
@@ -292,14 +307,17 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
             console.error(
               `[scene-loader] Server rejected an empty-graph save for scene ${meta.id}.`,
             )
+            writeFailed.current = true
             setSaveError('Autosave blocked: the editor tried to save an empty scene')
             return
           }
+          writeFailed.current = true
           setConflict(true)
           return
         }
 
         if (!response.ok) {
+          writeFailed.current = true
           setSaveError(`Save failed (${response.status})`)
           return
         }
@@ -309,14 +327,16 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           versionRef.current = next.version
           serverNodeCountRef.current = next.nodeCount
         }
+        writeFailed.current = false
         setSaveError(null)
       } catch (error) {
+        writeFailed.current = true
         setSaveError(error instanceof Error ? error.message : 'Save failed')
       } finally {
         pendingGraphSignaturesRef.current.delete(graphJson)
       }
     },
-    [meta.id, meta.name],
+    [meta.id, meta.name, conflict],
   )
 
   useEffect(() => {
@@ -332,6 +352,14 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       if (payload.sceneId !== meta.id) return
       if (payload.version <= versionRef.current) return
 
+      if (
+        (saveState.current === 'pending' || saveState.current === 'saving') &&
+        !isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)
+      ) {
+        writeFailed.current = true
+        setConflict(true)
+        return
+      }
       versionRef.current = payload.version
       serverNodeCountRef.current = countGraphNodes(payload.graph)
       const signature = sceneGraphSignature(payload.graph)
@@ -339,8 +367,8 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
       // graph would reset tools and selection while the user keeps editing.
       if (isPendingSceneGraphEcho(payload.graph, pendingGraphSignaturesRef.current)) return
       lastRemoteGraphJsonRef.current = signature
-      suppressRemoteSaveUntilRef.current = Date.now() + 2500
       applySceneGraphToEditor(payload.graph)
+      writeFailed.current = false
       setConflict(false)
       setSaveError(null)
     })
@@ -389,7 +417,7 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
           <div className="mt-3 flex items-center gap-2">
             <button
               className="rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground text-xs hover:bg-primary/90"
-              onClick={() => router.refresh()}
+              onClick={() => window.location.reload()}
               type="button"
             >
               {i18n._({ id: 'app.sceneLoader.reload', message: 'Reload' })}
@@ -414,8 +442,22 @@ function SceneEditor({ initialScene, meta: initialMeta }: SceneLoaderProps) {
         disablePostFx={lightPreview}
         immersive={vr?.session ? vr.immersive : undefined}
         layoutVersion="v2"
-        navbarSlot={<EditorNavbar name={meta.name} onRename={handleRename} sceneId={meta.id} />}
+        navbarSlot={
+          <EditorNavbar
+            assistant={
+              assistantEnabled ? (
+                <ProjectAssistant key={meta.id} scene={meta.id} prepare={prepareAssistant} />
+              ) : undefined
+            }
+            name={meta.name}
+            onRename={handleRename}
+            sceneId={meta.id}
+          />
+        }
         onLoad={handleLoad}
+        onSaveStatusChange={(status) => {
+          saveState.current = status
+        }}
         onSave={handleSave}
         onThumbnailCapture={handleThumb}
         projectId={meta.projectId ?? 'default'}

@@ -668,11 +668,12 @@ export class SqliteSceneStore implements SceneStore {
     `)
   }
 
-  private async withWriteTransaction<T>(fn: (db: SqliteDatabase) => T | Promise<T>): Promise<T> {
+  private async withWriteTransaction<T>(fn: (db: SqliteDatabase) => T): Promise<T> {
     const db = await this.database()
     db.exec('BEGIN IMMEDIATE')
     try {
-      const result = await fn(db)
+      // Keep BEGIN through COMMIT in one turn on this shared synchronous connection.
+      const result = fn(db)
       db.exec('COMMIT')
       return result
     } catch (err) {

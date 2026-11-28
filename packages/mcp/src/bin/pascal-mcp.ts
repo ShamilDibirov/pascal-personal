@@ -5,6 +5,7 @@ import '../bridge/node-shims'
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { sdfChecksFromEnv, setSdfChecks } from '@pascal-app/core/usage-field'
+import { createProjectServer } from '../bridge/project-server'
 import { SceneBridge } from '../bridge/scene-bridge'
 import { version } from '../index'
 import { createPascalMcpServer } from '../server'
@@ -74,19 +75,25 @@ async function main(): Promise<void> {
     if (!Number.isFinite(portNum) || portNum < 0 || portNum > 65_535) {
       throw new Error(`invalid --port value: ${values.port}`)
     }
-    const handle = await connectHttp(createServer, portNum, {
-      host: values.host,
-      authToken: values['auth-token'],
-      allowedOrigins: values['cors-origin'],
-      ...(process.env.PASCAL_INSTANCE_ID
-        ? {
-            health: {
-              version: process.env.PASCAL_RUNTIME_VERSION ?? version,
-              instanceId: process.env.PASCAL_INSTANCE_ID,
-            },
-          }
-        : {}),
-    })
+    const handle = await connectHttp(
+      process.env.PASCAL_PROJECT_MCP === '1'
+        ? (req) => createProjectServer(store, req)
+        : createServer,
+      portNum,
+      {
+        host: values.host,
+        authToken: values['auth-token'],
+        allowedOrigins: values['cors-origin'],
+        ...(process.env.PASCAL_INSTANCE_ID
+          ? {
+              health: {
+                version: process.env.PASCAL_RUNTIME_VERSION ?? version,
+                instanceId: process.env.PASCAL_INSTANCE_ID,
+              },
+            }
+          : {}),
+      },
+    )
     console.error(`[pascal-mcp] HTTP server listening on ${handle.host}:${handle.port}`)
     const shutdown = async () => {
       try {

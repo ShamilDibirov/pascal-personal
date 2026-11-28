@@ -1,11 +1,15 @@
 'use client'
 
+import { usePascalI18n } from '@pascal-app/core'
+import { translatePersonal } from '@/lib/personal-language'
+
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 import { PRIMARY_PILL } from '@/components/app-shell'
 import { cn } from '@/lib/utils'
 
 export function LoginForm({ next }: { next: string }) {
+  const t = translatePersonal(usePascalI18n().getLocale())
   const router = useRouter()
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -41,7 +45,7 @@ export function LoginForm({ next }: { next: string }) {
   return (
     <form className="mt-5 flex flex-col gap-3" onSubmit={handleSubmit}>
       <label className="flex flex-col gap-1 text-sm">
-        <span className="font-medium">Password</span>
+        <span className="font-medium">{t('Password')}</span>
         <input
           autoComplete="current-password"
           className="rounded-lg border border-input bg-accent px-3 py-2 text-sm outline-none focus:border-ring"
@@ -52,13 +56,13 @@ export function LoginForm({ next }: { next: string }) {
           value={password}
         />
       </label>
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      {error && <p className="text-destructive text-xs">{t(error)}</p>}
       <button
         className={cn(PRIMARY_PILL, 'mt-1 py-2')}
         disabled={submitting || password.length === 0}
         type="submit"
       >
-        {submitting ? 'Signing in…' : 'Sign in'}
+        {t(submitting ? 'Signing in…' : 'Sign in')}
       </button>
     </form>
   )

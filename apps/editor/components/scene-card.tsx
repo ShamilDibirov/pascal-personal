@@ -1,5 +1,8 @@
 'use client'
 
+import { usePascalI18n } from '@pascal-app/core'
+import { translatePersonal } from '@/lib/personal-language'
+
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -20,6 +23,7 @@ export interface SceneCardData {
 type Dialog = 'rename' | 'delete' | null
 
 export function SceneCard({ scene }: { scene: SceneCardData }) {
+  const t = translatePersonal(usePascalI18n().getLocale())
   const [menuOpen, setMenuOpen] = useState(false)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [thumbnailFailed, setThumbnailFailed] = useState(false)
@@ -71,7 +75,7 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
         <div className="px-1.5 pt-2.5 pb-1">
           <h2 className="truncate pr-8 font-medium text-sm">{scene.name}</h2>
           <p className="mt-0.5 text-muted-foreground text-xs">
-            {scene.nodeCount} {scene.nodeCount === 1 ? 'node' : 'nodes'} · Updated{' '}
+            {t('Elements')} {scene.nodeCount} · {t('Updated')}{' '}
             <time dateTime={scene.updatedAt}>{scene.updatedLabel}</time>
           </p>
         </div>
@@ -81,7 +85,7 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
         <button
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          aria-label={`Actions for ${scene.name}`}
+          aria-label={`${t('Actions')} · ${scene.name}`}
           className={cn(
             'flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground',
             menuOpen && 'bg-background text-foreground',
@@ -103,7 +107,7 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
               type="button"
             >
               <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-              Rename
+              {t('Rename')}
             </button>
             <button
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-destructive hover:bg-destructive/10"
@@ -112,7 +116,7 @@ export function SceneCard({ scene }: { scene: SceneCardData }) {
               type="button"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete
+              {t('Delete')}
             </button>
           </div>
         )}
@@ -166,6 +170,7 @@ function ModalFrame({
 }
 
 function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () => void }) {
+  const t = translatePersonal(usePascalI18n().getLocale())
   const router = useRouter()
   const dialogRef = useModal(onClose)
   const [name, setName] = useState(scene.name)
@@ -192,7 +197,7 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
         return
       }
       if (!response.ok) {
-        setError(`Rename failed (${response.status})`)
+        setError(`${t('Rename failed')} (${response.status})`)
         return
       }
       dialogRef.current?.close()
@@ -205,10 +210,10 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
   }
 
   return (
-    <ModalFrame dialogRef={dialogRef} title="Rename project">
+    <ModalFrame dialogRef={dialogRef} title={t('Rename project')}>
       <form className="mt-4 flex flex-col gap-3" onSubmit={handleSubmit}>
         <input
-          aria-label="Project name"
+          aria-label={t('Project name')}
           // biome-ignore lint/a11y/noAutofocus: the dialog exists to edit this field
           autoFocus
           className="rounded-lg border border-input bg-accent px-3 py-2 text-sm outline-none focus:border-ring"
@@ -218,17 +223,17 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
           required
           value={name}
         />
-        {error && <p className="text-destructive text-xs">{error}</p>}
+        {error && <p className="text-destructive text-xs">{t(error)}</p>}
         <div className="mt-1 flex justify-end gap-2">
           <button
             className={SECONDARY_PILL}
             onClick={() => dialogRef.current?.close()}
             type="button"
           >
-            Cancel
+            {t('Cancel')}
           </button>
           <button className={PRIMARY_PILL} disabled={pending || !name.trim()} type="submit">
-            {pending ? 'Saving…' : 'Save'}
+            {t(pending ? 'Saving…' : 'Save')}
           </button>
         </div>
       </form>
@@ -237,6 +242,7 @@ function RenameDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
 }
 
 function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () => void }) {
+  const t = translatePersonal(usePascalI18n().getLocale())
   const router = useRouter()
   const dialogRef = useModal(onClose)
   const [error, setError] = useState<string | null>(null)
@@ -255,7 +261,7 @@ function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
         return
       }
       if (!response.ok && response.status !== 404) {
-        setError(`Delete failed (${response.status})`)
+        setError(`${t('Delete failed')} (${response.status})`)
         return
       }
       dialogRef.current?.close()
@@ -268,14 +274,14 @@ function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
   }
 
   return (
-    <ModalFrame dialogRef={dialogRef} title="Delete project?">
+    <ModalFrame dialogRef={dialogRef} title={t('Delete project?')}>
       <p className="mt-2 text-muted-foreground text-sm">
-        “{scene.name}” will be removed from this editor, along with everything in it.
+        {scene.name}. {t('This deletes the project and everything in it.')}
       </p>
-      {error && <p className="mt-3 text-destructive text-xs">{error}</p>}
+      {error && <p className="mt-3 text-destructive text-xs">{t(error)}</p>}
       <div className="mt-5 flex justify-end gap-2">
         <button className={SECONDARY_PILL} onClick={() => dialogRef.current?.close()} type="button">
-          Cancel
+          {t('Cancel')}
         </button>
         <button
           className="inline-flex items-center justify-center rounded-lg bg-destructive px-4 py-1.5 font-medium text-sm text-white transition-colors hover:bg-destructive/90 disabled:opacity-50"
@@ -283,7 +289,7 @@ function DeleteDialog({ scene, onClose }: { scene: SceneCardData; onClose: () =>
           onClick={handleDelete}
           type="button"
         >
-          {pending ? 'Deleting…' : 'Delete'}
+          {t(pending ? 'Deleting…' : 'Delete')}
         </button>
       </div>
     </ModalFrame>

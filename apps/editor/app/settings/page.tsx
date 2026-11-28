@@ -1,3 +1,6 @@
+import { requestLanguage } from '@/lib/personal-server-language'
+import { translatePersonal } from '@/lib/personal-language'
+import { ModelSettings } from '@/components/personal-assistant'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
@@ -19,6 +22,7 @@ async function currentRequest(): Promise<Request> {
 }
 
 export default async function SettingsPage() {
+  const t = translatePersonal(await requestLanguage())
   const request = await currentRequest()
   const publicUrl = resolvePublicUrl(request)
   const authMode = resolveAuthMode(request)
@@ -33,49 +37,56 @@ export default async function SettingsPage() {
           href="/"
         >
           <ArrowLeft className="h-4 w-4" />
-          All projects
+          {t('All projects')}
         </Link>
-        <h1 className="mt-4 mb-8 font-semibold text-lg">Settings</h1>
+        <h1 className="mt-4 mb-8 font-semibold text-lg">{t('Settings')}</h1>
 
         <div className="flex flex-col gap-6">
-          <Section title="Instance">
-            <Row label="Public URL">
+          <ModelSettings enabled={Boolean(process.env.ASSISTANT_URL)} />
+          <Section title={t('Instance')}>
+            <Row label={t('Public URL')}>
               <code className="font-mono">{publicUrl}</code>
             </Row>
-            <Row label="Version">{process.env.PASCAL_RUNTIME_VERSION || 'development'}</Row>
-            <Row label="Data directory">
+            <Row label={t('Version')}>{process.env.PASCAL_RUNTIME_VERSION || 'development'}</Row>
+            <Row label={t('Data directory')}>
               <code className="font-mono">{process.env.PASCAL_DATA_DIR || '~/.pascal/data'}</code>
             </Row>
           </Section>
 
-          <Section title="Connect an agent">
+          <Section title={t('Connect an agent')}>
             <Row label="Scene API">
               <code className="font-mono">{publicUrl}/api/scenes</code>
             </Row>
-            <Row label="Agent token">{agentTokenConfigured ? 'Configured' : 'Not configured'}</Row>
+            <Row label={t('Agent token')}>
+              {t(agentTokenConfigured ? 'Configured' : 'Not configured')}
+            </Row>
             <p className="px-4 py-3 text-muted-foreground text-xs">
-              {agentTokenConfigured
-                ? 'Agents and scripts send the PASCAL_SCENE_API_TOKEN value in an Authorization: Bearer header.'
-                : 'Set PASCAL_SCENE_API_TOKEN on this instance, then send it in an Authorization: Bearer header from agents and scripts.'}
+              {(await requestLanguage()).startsWith('ru')
+                ? 'Для доступа к API сцен задайте PASCAL_SCENE_API_TOKEN и передавайте его в заголовке Authorization: Bearer.'
+                : agentTokenConfigured
+                  ? 'Agents and scripts send the PASCAL_SCENE_API_TOKEN value in an Authorization: Bearer header.'
+                  : 'Set PASCAL_SCENE_API_TOKEN on this instance, then send it in an Authorization: Bearer header from agents and scripts.'}
             </p>
           </Section>
 
           {authMode === 'password' && (
-            <Section title="Account">
+            <Section title={t('Account')}>
               <div className="flex items-center justify-between gap-4 px-4 py-3">
-                <p className="text-muted-foreground text-sm">Signed in as the instance admin.</p>
+                <p className="text-muted-foreground text-sm">
+                  {t('Signed in as the instance admin.')}
+                </p>
                 <form action="/api/auth/logout" method="post">
                   <button className={SECONDARY_PILL} type="submit">
-                    Sign out
+                    {t('Sign out')}
                   </button>
                 </form>
               </div>
             </Section>
           )}
 
-          <Section title="About">
-            <ExternalRow href="https://github.com/pascalorg/editor" label="Source code" />
-            <ExternalRow href="https://editor.pascal.app/docs" label="Documentation" />
+          <Section title={t('About')}>
+            <ExternalRow href="https://github.com/pascalorg/editor" label={t('Source code')} />
+            <ExternalRow href="https://editor.pascal.app/docs" label={t('Documentation')} />
           </Section>
         </div>
       </main>

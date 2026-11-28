@@ -9,13 +9,14 @@ import { PascalMark } from './app-shell'
 import { SharePanel } from './share-panel'
 
 interface EditorNavbarProps {
+  assistant?: React.ReactNode
   sceneId: string
   name: string
   /** Persists a new project name; resolves once the server has answered. */
   onRename: (name: string) => Promise<void>
 }
 
-export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
+export function EditorNavbar({ sceneId, name, onRename, assistant }: EditorNavbarProps) {
   const i18n = usePascalI18n()
   const [editing, setEditing] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
@@ -99,6 +100,7 @@ export function EditorNavbar({ sceneId, name, onRename }: EditorNavbarProps) {
       </div>
 
       <div className="flex-1" />
+      {assistant}
 
       <button
         aria-label={i18n._({ id: 'app.editorNavbar.preview', message: 'Preview' })}

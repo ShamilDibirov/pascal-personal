@@ -2,10 +2,11 @@ import { type CompiledTranslationMessages, registerCompiledMessages } from '@pas
 import { messages as en } from './locales/en/messages'
 import { messages as es } from './locales/es/messages'
 import { messages as fr } from './locales/fr/messages'
+import { messages as ru } from './locales/ru/messages'
 import { messages as ja } from './locales/ja/messages'
 import { messages as zhCN } from './locales/zh-CN/messages'
 
-export type BundledLocale = 'en' | 'zh-CN' | 'fr' | 'es' | 'ja'
+export type BundledLocale = 'en' | 'zh-CN' | 'fr' | 'es' | 'ja' | 'ru'
 
 type LocaleCatalog = {
   locale: BundledLocale
@@ -13,6 +14,7 @@ type LocaleCatalog = {
 }
 
 export const bundledLocalePacks: Record<BundledLocale, LocaleCatalog> = {
+  ru: { locale: 'ru', messages: ru },
   en: { locale: 'en', messages: en },
   'zh-CN': { locale: 'zh-CN', messages: zhCN },
   fr: { locale: 'fr', messages: fr },

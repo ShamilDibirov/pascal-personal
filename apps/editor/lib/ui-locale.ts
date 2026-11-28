@@ -2,10 +2,10 @@ export const PASCAL_LOCALE_HEADER = 'x-pascal-locale'
 
 export function resolveUiLocale(value: string | null | undefined): string {
   const requested = value?.trim()
-  if (!requested) return 'en'
+  if (!requested) return 'ru'
   try {
-    return Intl.getCanonicalLocales(requested)[0] ?? 'en'
+    return Intl.getCanonicalLocales(requested)[0] ?? 'ru'
   } catch {
-    return 'en'
+    return 'ru'
   }
 }

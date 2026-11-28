@@ -54,7 +54,7 @@ export type HttpTransportOptions = {
  * configure an auth token.
  */
 export async function connectHttp(
-  createMcpServer: () => McpServer,
+  createMcpServer: (request: IncomingMessage) => McpServer | Promise<McpServer>,
   port: number,
   options: HttpTransportOptions = {},
 ): Promise<HttpTransportHandle> {
@@ -118,7 +118,7 @@ export async function connectHttp(
         const id = createdTransport.sessionId
         if (id) transports.delete(id)
       }
-      await createMcpServer().connect(createdTransport)
+      await (await createMcpServer(req)).connect(createdTransport)
       transport = createdTransport
     }
 

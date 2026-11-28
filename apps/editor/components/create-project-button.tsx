@@ -1,5 +1,8 @@
 'use client'
 
+import { usePascalI18n } from '@pascal-app/core'
+import { translatePersonal } from '@/lib/personal-language'
+
 import type { SceneGraph } from '@pascal-app/editor'
 import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
@@ -17,6 +20,7 @@ const EMPTY_GRAPH: SceneGraph = {
  * that still exists.
  */
 export function CreateProjectButton({ nextNumber }: { nextNumber: number }) {
+  const t = translatePersonal(usePascalI18n().getLocale())
   const router = useRouter()
   const [isCreating, setIsCreating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,10 +32,10 @@ export function CreateProjectButton({ nextNumber }: { nextNumber: number }) {
       const response = await fetch('/api/scenes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: `Project #${nextNumber}`, graph: EMPTY_GRAPH }),
+        body: JSON.stringify({ name: `${t('Project')} #${nextNumber}`, graph: EMPTY_GRAPH }),
       })
       if (!response.ok) {
-        setError(`Failed to create project (${response.status})`)
+        setError(`${t('Failed to create project')} (${response.status})`)
         return
       }
       const meta = (await response.json()) as { id: string }
@@ -41,14 +45,14 @@ export function CreateProjectButton({ nextNumber }: { nextNumber: number }) {
     } finally {
       setIsCreating(false)
     }
-  }, [router, nextNumber])
+  }, [router, nextNumber, t])
 
   return (
     <div className="flex items-center gap-3">
-      {error && <span className="text-destructive text-xs">{error}</span>}
+      {error && <span className="text-destructive text-xs">{t(error)}</span>}
       <button className={PRIMARY_PILL} disabled={isCreating} onClick={handleCreate} type="button">
         <Plus className="h-4 w-4" />
-        {isCreating ? 'Creating…' : 'New project'}
+        {t(isCreating ? 'Creating…' : 'New project')}
       </button>
     </div>
   )
