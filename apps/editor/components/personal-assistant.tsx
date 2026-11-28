@@ -4,6 +4,7 @@ import { usePascalI18n } from '@pascal-app/core'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { assistantError, translatePersonal } from '@/lib/personal-language'
+import { VoiceInput } from './voice-input'
 import { PRIMARY_PILL, SECONDARY_PILL } from './app-shell'
 
 type Message = { role: 'user' | 'assistant' | 'status'; text: string }
@@ -45,43 +46,6 @@ async function readFrames(response: Response, update: (text: string) => void) {
 export function ModelSettings({ enabled }: { enabled: boolean }) {
   const locale = usePascalI18n().getLocale()
   const t = translatePersonal(locale)
-  const [url, setUrl] = useState('')
-  const [apiKey, setKey] = useState('')
-  const [model, setModel] = useState('')
-  const [hasKey, setHasKey] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [status, setStatus] = useState('')
-  useEffect(() => {
-    if (enabled)
-      fetch('/api/assistant/settings')
-        .then(async (r) => {
-          if (!r.ok) throw Error()
-          const saved = await r.json()
-          setUrl(saved.url)
-          setModel(saved.model)
-          setHasKey(saved.hasKey)
-        })
-        .catch(() => setStatus('The service is unavailable.'))
-  }, [enabled])
-  async function submit(action: 'test' | 'settings') {
-    setBusy(true)
-    setStatus('')
-    try {
-      const res = await post(action, { url, apiKey, model, locale })
-      if (action === 'test') {
-        await readFrames(res, () => {})
-        setStatus('Tool call succeeded')
-      } else {
-        setKey('')
-        setHasKey(true)
-        setStatus('Saved')
-      }
-    } catch (error) {
-      setStatus(assistantError((error as Error).message))
-    } finally {
-      setBusy(false)
-    }
-  }
   const field = 'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm'
   return (
     <div className="grid gap-5">
@@ -103,47 +67,96 @@ export function ModelSettings({ enabled }: { enabled: boolean }) {
         </select>
       </label>
       {enabled && (
-        <fieldset disabled={busy} className="grid gap-3 rounded-xl border border-border p-4">
-          <legend>{t('AI model')}</legend>
-          <label>
-            {t('API base URL')}
-            <input
-              type="url"
-              className={field}
-              value={url}
-              placeholder="https://llm.example/v1"
-              onChange={(e) => setUrl(e.target.value)}
-            />
-          </label>
-          <label>
-            {t('API key')}
-            <input
-              type="password"
-              autoComplete="new-password"
-              className={field}
-              value={apiKey}
-              placeholder={hasKey ? '••••••••' : ''}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </label>
-          <label>
-            {t('Model ID')}
-            <input className={field} value={model} onChange={(e) => setModel(e.target.value)} />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className={PRIMARY_PILL} onClick={() => submit('settings')}>
-              {t('Save')}
-            </button>
-            <button type="button" className={SECONDARY_PILL} onClick={() => submit('test')}>
-              {t('Test connection')}
-            </button>
-          </div>
-          <p role="status" className="text-sm">
-            {t(busy ? 'Checking…' : status)}
-          </p>
-        </fieldset>
+        <>
+          <ProviderFields action="settings" />
+          <ProviderFields action="speech" />
+        </>
       )}
     </div>
+  )
+}
+function ProviderFields({ action }: { action: 'settings' | 'speech' }) {
+  const locale = usePascalI18n().getLocale()
+  const t = translatePersonal(locale)
+  const [url, setUrl] = useState('')
+  const [apiKey, setKey] = useState('')
+  const [model, setModel] = useState('')
+  const [hasKey, setHasKey] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+  useEffect(() => {
+    fetch('/api/assistant/' + action)
+      .then(async (r) => {
+        if (!r.ok) throw Error()
+        const saved = await r.json()
+        setUrl(saved.url)
+        setModel(saved.model)
+        setHasKey(saved.hasKey)
+      })
+      .catch(() => setStatus('The service is unavailable.'))
+  }, [action])
+  async function submit(operation: 'test' | 'save') {
+    setBusy(true)
+    setStatus('')
+    try {
+      const res = await post(operation === 'test' ? 'test' : action, { url, apiKey, model, locale })
+      if (operation === 'test') {
+        await readFrames(res, () => {})
+        setStatus('Tool call succeeded')
+      } else {
+        setKey('')
+        setHasKey(true)
+        setStatus('Saved')
+      }
+    } catch (error) {
+      setStatus(assistantError((error as Error).message))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const field = 'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm'
+  return (
+    <fieldset disabled={busy} className="grid gap-3 rounded-xl border border-border p-4">
+      <legend>{t(action === 'speech' ? 'Speech to text' : 'AI model')}</legend>
+      <label>
+        {t('API base URL')}
+        <input
+          type="url"
+          className={field}
+          value={url}
+          placeholder="https://llm.example/v1"
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      <label>
+        {t('API key')}
+        <input
+          type="password"
+          autoComplete="new-password"
+          className={field}
+          value={apiKey}
+          placeholder={hasKey ? '••••••••' : ''}
+          onChange={(e) => setKey(e.target.value)}
+        />
+      </label>
+      <label>
+        {t('Model ID')}
+        <input className={field} value={model} onChange={(e) => setModel(e.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={PRIMARY_PILL} onClick={() => submit('save')}>
+          {t('Save')}
+        </button>
+        {action === 'settings' && (
+          <button type="button" className={SECONDARY_PILL} onClick={() => submit('test')}>
+            {t('Test connection')}
+          </button>
+        )}
+      </div>
+      <p role="status" className="text-sm">
+        {t(busy ? 'Checking…' : status)}
+      </p>
+    </fieldset>
   )
 }
 
@@ -159,6 +172,7 @@ export function ProjectAssistant({
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [prompt, setPrompt] = useState('')
+  const [dictating, setDictating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const controller = useRef<AbortController | null>(null)
@@ -191,7 +205,7 @@ export function ProjectAssistant({
     }
   }, [scene, open])
   async function send() {
-    if (controller.current || busy || !prompt.trim()) return
+    if (controller.current || busy || dictating || !prompt.trim()) return
     const run = new AbortController()
     controller.current = run
     setBusy(true)
@@ -255,6 +269,14 @@ export function ProjectAssistant({
             placeholder={t('Describe a change to this project')}
             onChange={(e) => setPrompt(e.target.value)}
           />
+          {!busy && (
+            <VoiceInput
+              onActive={setDictating}
+              append={(text) =>
+                setPrompt((current) => (current ? current.trimEnd() + ' ' + text : text))
+              }
+            />
+          )}
           {busy ? (
             <button
               type="button"
@@ -266,7 +288,12 @@ export function ProjectAssistant({
               {t('Stop')}
             </button>
           ) : (
-            <button type="button" className={PRIMARY_PILL} disabled={!prompt.trim()} onClick={send}>
+            <button
+              type="button"
+              className={PRIMARY_PILL}
+              disabled={dictating || !prompt.trim()}
+              onClick={send}
+            >
               {t('Send')}
             </button>
           )}

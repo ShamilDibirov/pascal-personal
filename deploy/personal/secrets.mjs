@@ -8,8 +8,13 @@ export function volumeSecret(file) {
   if (!existsSync(file)) {
     const tmp = file + '.' + randomUUID()
     writeFileSync(tmp, randomBytes(32).toString('hex'), { mode: 0o600 })
-    try { linkSync(tmp, file) } catch (err) { if (err.code !== 'EEXIST') throw err }
-    finally { unlinkSync(tmp) }
+    try {
+      linkSync(tmp, file)
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err
+    } finally {
+      unlinkSync(tmp)
+    }
   }
   const value = readFileSync(file, 'utf8').trim()
   if (!/^[0-9a-f]{64}$/i.test(value)) throw Error('invalid_service_secret')
